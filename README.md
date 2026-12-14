@@ -1,11 +1,8 @@
 # UDARA-AWAS Jakarta: Analisis Pola Risiko Kualitas Udara dan Prototipe Peringatan Dini Berbasis Data ISPU 2021–2023
 
-Dashboard analitik untuk mengeksplorasi kualitas udara Jakarta dan pola risikonya dari data historis ISPU dan meteorologi. Produk ini mendukung tema **Data for Better Future: From Data to Insight, From Insight to Solution** melalui eksplorasi tren, perbandingan stasiun, asosiasi cuaca, segmentasi deskriptif, dan prototipe simulasi risiko t+1.
+Dashboard analitik untuk mengeksplorasi pola kualitas udara Jakarta dari data historis ISPU dan meteorologi melalui tren, perbandingan stasiun, asosiasi cuaca, segmentasi deskriptif, dan prototipe simulasi risiko t+1.
 
-**Nama Tim:** Rafa Jaya<br>
-**Ketua Tim:** Rahmad Tegar Yurianto<br>
-**Asal Sekolah:** SMKN 2 Klaten  
-**Subtema:** Lingkungan
+Sistem Intelijen Kualitas Udara & Prototipe Peringatan Dini ISPU DKI Jakarta (2021–2023) · Sumber Data: Satu Data DKI Jakarta & Open-Meteo
 
 **Dashboard:** [https://udara-awas-jakarta.streamlit.app/](https://udara-awas-jakarta.streamlit.app/)
 **Source code:** [https://github.com/Mblakting/udara-awas-jakarta](https://github.com/Mblakting/udara-awas-jakarta)

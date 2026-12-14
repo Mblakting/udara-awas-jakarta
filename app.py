@@ -74,7 +74,7 @@ with st.sidebar:
         key="navigation",
     )
     st.markdown("---")
-    st.markdown("#### Filter aktif")
+    st.markdown("#### Filter")
     min_date = city["tanggal"].min().date()
     max_date = city["tanggal"].max().date()
     date_range = st.date_input("Rentang tanggal", (min_date, max_date),
@@ -164,18 +164,18 @@ st.markdown(
 
 
 if page == "Ringkasan":
-    st.markdown(
-        "# UDARA-AWAS Jakarta: Analisis Pola Risiko Kualitas Udara "
-        "dan Prototipe Peringatan Dini Berbasis Data ISPU 2021–2023"
+    st.title("UDARA-AWAS Jakarta")
+    st.caption(
+        "Sistem Intelijen Kualitas Udara & Prototipe Peringatan Dini ISPU DKI Jakarta "
+        "(2021–2023) · Sumber Data: Satu Data DKI Jakarta & Open-Meteo"
     )
-    st.markdown("**Rafa Jaya** · Ketua Tim: Rahmad Tegar Yurianto · **SMKN 2 Klaten** · Subtema Lingkungan")
+    st.subheader("Permasalahan & urgensi")
     st.markdown(
-        "### Permasalahan & urgensi\n"
-        "Lonjakan ISPU di atas 100 masuk kategori Tidak Sehat dan perlu menjadi perhatian kesehatan "
-        "serta lingkungan. Analisis ini menelaah data historis, bukan kondisi udara saat ini; "
-        "keputusan perlindungan masyarakat harus mengikuti pengukuran dan imbauan resmi."
+        "ISPU di atas 100 menandai kondisi Tidak Sehat dan memerlukan perhatian kesehatan "
+        "serta lingkungan. Dashboard ini mengkaji pola historis, bukan kondisi udara saat ini; "
+        "keputusan perlindungan masyarakat tetap merujuk pada pengukuran dan imbauan resmi."
     )
-    with st.expander("Pertanyaan analisis yang dijawab dashboard", expanded=True):
+    with st.expander("Pertanyaan analisis", expanded=True):
         st.markdown(
             "1. Bagaimana pola temporal dan perbedaan risiko ISPU antara musim hujan dan kemarau?\n"
             "2. Bagaimana distribusi ISPU dan proporsi hari berisiko berbeda di lima stasiun DKI1–DKI5?\n"
@@ -185,8 +185,7 @@ if page == "Ringkasan":
             "dan apa batasan penggunaannya?"
         )
     st.caption(
-        "Panduan cepat: atur rentang tanggal untuk membatasi tahun, lalu pilih musim, stasiun, "
-        "atau kategori pada sidebar. Ringkasan, tren, dan plot terkait mengikuti filter tersebut."
+        "Gunakan filter di sisi kiri untuk mengeksplorasi periode, musim, stasiun, dan kategori."
     )
 
     kpi = core.kpis(filtered_city)
@@ -215,7 +214,7 @@ if page == "Ringkasan":
         with c4:
             st.metric("Observasi valid", f"{kpi['observations']:,}".replace(",", "."))
 
-    st.markdown("### Highlight")
+    st.markdown("### Temuan utama")
     h1, h2 = st.columns([1.6, 1])
     with h1:
         for insight in core.get_insights(filtered_city, filtered_station_summary_all):
@@ -253,7 +252,7 @@ if page == "Ringkasan":
                           xaxis_title="Tanggal", yaxis_title="ISPU")
         st.plotly_chart(fig, width="stretch")
         data_source_note(f"Sumber: {selected_series_source} · Angka mengikuti filter aktif")
-    st.caption("Filter stasiun mengubah seri menjadi observasi stasiun terpilih; tanpa pilihan stasiun, ringkasan menggunakan seri harian kota.")
+    st.caption("Seri mengikuti stasiun yang dipilih; tanpa pilihan stasiun, ringkasan menggunakan agregat harian kota.")
     if not station_summary.empty:
         dki4 = station_summary.loc[station_summary["kode_stasiun"] == "DKI4"]
         if not dki4.empty:
@@ -284,7 +283,7 @@ if page == "Ringkasan":
 
 
 elif page == "Tren & Musim":
-    st.markdown("# Tren & pola musiman")
+    st.markdown("# Tren dan pola musiman")
     if filtered_city.empty:
         empty_state()
     else:
@@ -354,7 +353,7 @@ elif page == "Tren & Musim":
 
 
 elif page == "Analisis Stasiun":
-    st.markdown("# Intelijen stasiun")
+    st.markdown("# Perbandingan stasiun")
     if not filtered_stations.empty:
         station_focus = (
             f"Stasiun yang dipilih: {selected_station}. Ringkasan persentase hari tertinggi tetap "
@@ -412,7 +411,7 @@ elif page == "Analisis Stasiun":
 
 
 elif page == "Cuaca & Klaster":
-    st.markdown("# Hubungan cuaca & segmentasi")
+    st.markdown("# Cuaca dan segmentasi deskriptif")
     tab1, tab2, tab3 = st.tabs(["Korelasi lag", "Cuaca vs ISPU", "Klaster"])
     with tab1:
         if lag.empty:
@@ -615,10 +614,9 @@ elif page == "Data & Metode":
     with c1:
         st.markdown("### Cakupan")
         st.markdown(
-            "**UDARA-AWAS Jakarta: Analisis Pola Risiko Kualitas Udara dan Prototipe "
-            "Peringatan Dini Berbasis Data ISPU 2021–2023**"
+            "**Sistem Intelijen Kualitas Udara & Prototipe Peringatan Dini ISPU DKI Jakarta "
+            "(2021–2023)**"
         )
-        st.write("Nama Tim: Rafa Jaya · Ketua Tim: Rahmad Tegar Yurianto · SMKN 2 Klaten")
         st.write("Periode: 1 Januari 2021–30 November 2023")
         st.markdown(
             "Sumber ISPU: [Satu Data DKI Jakarta / Portal Satu Data Jakarta](https://data.jakarta.go.id/) · "
@@ -632,12 +630,12 @@ elif page == "Data & Metode":
         st.write("PM10, PM2.5, SO2, CO, O3, NO2, max ISPU, kategori, parameter kritis")
         st.write("Suhu, kelembapan, curah hujan, kecepatan dan arah angin")
     with c2:
-        st.markdown("### Ringkasan audit")
+        st.markdown("### Kualitas dan kelengkapan data")
         if audit:
             st.json(audit)
         st.markdown("**Definisi risiko:** ISPU > 100.")
         st.markdown(
-            f"**Audit missing:** {int(city['max_ispu'].isna().sum())} nilai `max_ispu` kosong dari "
+            f"**Data ISPU yang kosong:** {int(city['max_ispu'].isna().sum())} nilai `max_ispu` kosong dari "
             f"{len(city)} hari kalender; nilai kosong dipertahankan dan dikecualikan dari KPI ISPU."
         )
         st.markdown(
@@ -682,7 +680,7 @@ elif page == "Data & Metode":
                 "Nilai ini merangkum artefak analisis, bukan ramalan.",
             )
 
-    st.markdown("### Preview data")
+    st.markdown("### Pratinjau artefak")
     preview = st.radio("Artefak", ["city_daily_analyzed.csv","station_daily.csv","station_summary.csv","lag_corr.csv"],
                        horizontal=True)
     preview_df = core.load_csv(preview)
@@ -690,7 +688,6 @@ elif page == "Data & Metode":
     st.caption("Preview menampilkan hingga 500 baris pertama; angka tabel ini tidak mengikuti filter global.")
 
     st.markdown("### AI Assistance Disclosure")
-    st.markdown("**Nama Tim:** Rafa Jaya  \n**Asal Sekolah:** SMKN 2 Klaten")
     disclosure = pd.DataFrame([
         {
             "Tools AI": "Google Gemini",
@@ -709,3 +706,9 @@ elif page == "Data & Metode":
         },
     ])
     st.table(disclosure)
+
+
+st.caption(
+    "UDARA-AWAS Jakarta · Dataset ISPU Satu Data Provinsi DKI Jakarta & "
+    "Open-Meteo Historical Weather API"
+)
