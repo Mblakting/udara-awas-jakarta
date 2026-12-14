@@ -138,7 +138,8 @@ def summarize_stations(records, comparison_records=None):
     daily_max = comparison.groupby("tanggal")["max_ispu"].transform("max")
     ties = comparison.loc[comparison["max_ispu"].eq(daily_max)].copy()
     ties["_share"] = 1 / ties.groupby("tanggal")["kode_stasiun"].transform("count")
-    top_share = ties.groupby("kode_stasiun")["_share"].sum().div(valid["tanggal"].nunique()).mul(100)
+    comparison_dates = comparison["tanggal"].nunique()
+    top_share = ties.groupby("kode_stasiun")["_share"].sum().div(comparison_dates).mul(100)
     summary["porsi_tertinggi_5st_pct"] = (
         summary["kode_stasiun"].map(top_share).fillna(0).round(2)
     )
@@ -147,15 +148,60 @@ def summarize_stations(records, comparison_records=None):
 
 def get_insights(city, station_summary):
     insights = []
-    if city is not None and not city.empty:
-        latest = city.sort_values("tanggal").dropna(subset=["max_ispu"]).tail(1)
-        if not latest.empty:
-            row = latest.iloc[0]
-            insights.append({
-                "title": "Observasi terbaru",
-                "text": f"ISPU {row['max_ispu']:.0f}; kategori {row['kategori']}; parameter kritis {row['parameter_kritis']}.",
-                "date": row["tanggal"].strftime("%d %B %Y"),
-            })
+    valid_city = city.dropna(subset=["max_ispu"]) if city is not None and not city.empty else pd.DataFrame()
+    if not valid_city.empty:
+        latest = valid_city.sort_values("tanggal").tail(1)
+        row = latest.iloc[0]
+        insights.append({
+            "title": "Observasi terakhir dalam cakupan",
+            "text": f"ISPU {row['max_ispu']:.0f}; kategori {row['kategori']}; parameter kritis {row['parameter_kritis']}.",
+            "date": row["tanggal"].strftime("%d %B %Y"),
+        })
+        risk_days = int((valid_city["max_ispu"] > RISK_THRESHOLD).sum())
+        risk_pct = risk_days / valid_city["max_ispu"].count() * 100
+        insights.append({
+            "title": "Hari melampaui ambang risiko",
+            "text": f"{risk_days} dari {valid_city['max_ispu'].count():,} hari valid "
+                    f"({risk_pct:.1f}%) memiliki ISPU > {RISK_THRESHOLD}.",
+        })
+        peak = valid_city.loc[valid_city["max_ispu"].idxmax()]
+        insights.append({
+            "title": "Puncak ISPU pada cakupan",
+            "text": f"ISPU {peak['max_ispu']:.0f} tercatat pada "
+                    f"{peak['tanggal'].strftime('%d %B %Y')} ({peak['kategori']}).",
+        })
+        if "parameter_kritis" in valid_city:
+            critical = valid_city.loc[
+                valid_city["parameter_kritis"].notna()
+                & valid_city["parameter_kritis"].ne("Tidak tersedia"),
+                "parameter_kritis",
+            ]
+            if not critical.empty:
+                pm25_pct = critical.eq("PM25").mean() * 100
+                insights.append({
+                    "title": "Parameter kritis dominan",
+                    "text": f"PM2.5/PM25 menjadi parameter kritis pada "
+                            f"{int(critical.eq('PM25').sum())} dari {len(critical):,} "
+                            f"catatan parameter yang terisi ({pm25_pct:.1f}%).",
+                })
+        if "musim" in valid_city:
+            seasonal_risk = valid_city.groupby("musim")["max_ispu"].agg(
+                days="count",
+                risk_days=lambda values: int((values > RISK_THRESHOLD).sum()),
+            )
+            if len(seasonal_risk) > 1:
+                season_rows = []
+                for season, values in seasonal_risk.iterrows():
+                    if values["days"]:
+                        season_rows.append(
+                            f"{season}: {int(values['risk_days'])}/{int(values['days'])} "
+                            f"({values['risk_days'] / values['days'] * 100:.1f}%)"
+                        )
+                if season_rows:
+                    insights.append({
+                        "title": "Proporsi risiko menurut musim",
+                        "text": "; ".join(season_rows) + ". Perbedaan ini deskriptif, bukan bukti sebab-akibat.",
+                    })
     if station_summary is not None and not station_summary.empty:
         ranked = station_summary.dropna(subset=["porsi_tertinggi_5st_pct"]).sort_values(
             "porsi_tertinggi_5st_pct", ascending=False
@@ -166,13 +212,6 @@ def get_insights(city, station_summary):
                 "title": "Stasiun paling sering tertinggi",
                 "text": f"{row['kode_stasiun']} menjadi stasiun tertinggi pada {row['porsi_tertinggi_5st_pct']:.2f}% dari observasi yang tersedia.",
             })
-    valid_city = city.dropna(subset=["max_ispu"]) if city is not None and not city.empty else pd.DataFrame()
-    if not valid_city.empty:
-        risk_pct = (valid_city["risk"].fillna(0) > 0).mean() * 100
-        insights.append({
-            "title": "Cakupan hari berisiko",
-            "text": f"{risk_pct:.1f}% hari memenuhi definisi risiko ISPU > {RISK_THRESHOLD}.",
-        })
     return insights
 
 
