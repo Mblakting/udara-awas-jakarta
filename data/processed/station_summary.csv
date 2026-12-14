@@ -1,0 +1,7 @@
+kode_stasiun,hari_tertinggi_5st,porsi_tertinggi_5st_pct,hari_tertinggi_2022,porsi_tertinggi_2022_pct,n_valid_5st,median_ispu,iqr_ispu,hari_berisiko,pct_hari_berisiko,mean_pm25
+DKI1,14.5,1.99,4,1.2,725,73.0,27.0,32.0,4.41,71.38
+DKI2,64.0,8.78,34,10.18,725,77.0,27.0,54.0,7.45,74.9
+DKI3,98.0,13.44,27,8.08,724,74.0,23.0,55.0,7.6,72.35
+DKI4,515.5,70.71,246,73.65,716,92.5,39.0,287.0,40.08,93.98
+DKI5,37.0,5.08,22,6.59,722,64.0,29.0,54.0,7.48,77.83
+UNKNOWN,,,1,0.3,0,,,,,

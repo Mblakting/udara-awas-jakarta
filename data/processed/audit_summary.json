@@ -1,0 +1,39 @@
+{
+  "friedman_chi2": 973.7,
+  "friedman_n": 696,
+  "porsi_5st_pct": {
+    "DKI4": 70.71,
+    "DKI3": 13.44,
+    "DKI2": 8.78,
+    "DKI5": 5.08,
+    "DKI1": 1.99
+  },
+  "porsi_22_pct": {
+    "DKI4": 73.65,
+    "DKI2": 10.18,
+    "DKI3": 8.08,
+    "DKI5": 6.59,
+    "DKI1": 1.2,
+    "UNKNOWN": 0.3
+  },
+  "stl_trend_strength": 0.5251,
+  "stl_weekly_strength": 0.111,
+  "kw_dow_p": 0.2278,
+  "vif_weather": {
+    "temp_mean": 3.76,
+    "rh_mean": 4.92,
+    "precip_sum": 1.61,
+    "is_rainy": 1.8,
+    "wind_speed_mean": 2.06,
+    "wind_u": 2.03,
+    "wind_v": 1.1
+  },
+  "r2_m1_no_month": 0.4145,
+  "r2_m1_with_month": 0.4513,
+  "r2_m2_with_lag1": 0.5173,
+  "diff_2023_pct": 8.7,
+  "diff_2023_ci95": [
+    -4.6,
+    21.5
+  ]
+}

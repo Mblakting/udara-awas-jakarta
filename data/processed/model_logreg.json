@@ -1,0 +1,180 @@
+{
+  "model_type": "LogisticRegression_L2_VersiA",
+  "C": 0.5,
+  "threshold": 0.35,
+  "train_n": 1055,
+  "train_date_min": "2021-01-05",
+  "train_date_max": "2023-11-29",
+  "features": [
+    "ispu_t",
+    "ispu_lag1",
+    "ispu_lag2",
+    "ispu_roll7",
+    "risk_t",
+    "bulan_sin",
+    "bulan_cos",
+    "is_weekend_t1",
+    "temp_mean",
+    "rh_mean",
+    "precip_sum",
+    "is_rainy",
+    "wind_speed_mean",
+    "wind_u",
+    "wind_v"
+  ],
+  "scaler_mean": [
+    94.8985782,
+    94.71563981,
+    94.6957346,
+    94.74405326,
+    0.41232227,
+    -0.00454429,
+    -0.0373727,
+    0.28436019,
+    26.8285466,
+    81.7242891,
+    6.49895735,
+    0.78483412,
+    6.34013823,
+    1.32084442,
+    0.29231964
+  ],
+  "scaler_scale": [
+    25.83161199,
+    25.16272523,
+    25.08581161,
+    18.60718696,
+    0.49225259,
+    0.71591801,
+    0.69716859,
+    0.45110916,
+    0.93386214,
+    6.22508162,
+    7.78447409,
+    0.41093737,
+    2.03144373,
+    4.24725408,
+    1.4539669
+  ],
+  "coef": [
+    0.20693997,
+    0.03916465,
+    -0.01097647,
+    0.54418383,
+    0.18562695,
+    0.16065074,
+    -0.21729521,
+    0.02863315,
+    -0.35548745,
+    -0.98093496,
+    -0.01680022,
+    -0.22295402,
+    -0.80762039,
+    -0.45019698,
+    -0.21562169
+  ],
+  "intercept": -0.71084954,
+  "feature_ranges": {
+    "ispu_t": {
+      "min": 44.0,
+      "max": 287.0,
+      "median": 94.0
+    },
+    "ispu_lag1": {
+      "min": 44.0,
+      "max": 249.0,
+      "median": 94.0
+    },
+    "ispu_lag2": {
+      "min": 44.0,
+      "max": 249.0,
+      "median": 94.0
+    },
+    "ispu_roll7": {
+      "min": 51.714,
+      "max": 176.833,
+      "median": 94.857
+    },
+    "risk_t": {
+      "min": 0.0,
+      "max": 1.0,
+      "median": 0.0
+    },
+    "bulan_sin": {
+      "min": -1.0,
+      "max": 1.0,
+      "median": 0.0
+    },
+    "bulan_cos": {
+      "min": -1.0,
+      "max": 1.0,
+      "median": -0.0
+    },
+    "is_weekend_t1": {
+      "min": 0.0,
+      "max": 1.0,
+      "median": 0.0
+    },
+    "temp_mean": {
+      "min": 23.858,
+      "max": 30.0,
+      "median": 26.854
+    },
+    "rh_mean": {
+      "min": 51.167,
+      "max": 94.292,
+      "median": 82.917
+    },
+    "precip_sum": {
+      "min": 0.0,
+      "max": 96.7,
+      "median": 3.5
+    },
+    "is_rainy": {
+      "min": 0.0,
+      "max": 1.0,
+      "median": 1.0
+    },
+    "wind_speed_mean": {
+      "min": 2.904,
+      "max": 14.917,
+      "median": 5.8
+    },
+    "wind_u": {
+      "min": -11.502,
+      "max": 14.398,
+      "median": 0.27
+    },
+    "wind_v": {
+      "min": -4.772,
+      "max": 5.931,
+      "median": 0.314
+    }
+  },
+  "presets": {
+    "Kemarau": {
+      "ispu_t": 105.5,
+      "ispu_lag1": 105.0,
+      "ispu_lag2": 105.0,
+      "ispu_roll7": 106.3,
+      "bulan_t1": 7,
+      "temp_mean": 27.2,
+      "rh_mean": 80.5,
+      "precip_sum": 2.1,
+      "wind_speed_mean": 5.7,
+      "wind_dir_deg": 118.0
+    },
+    "Hujan": {
+      "ispu_t": 80.0,
+      "ispu_lag1": 80.0,
+      "ispu_lag2": 80.0,
+      "ispu_roll7": 82.4,
+      "bulan_t1": 3,
+      "temp_mean": 26.5,
+      "rh_mean": 84.7,
+      "precip_sum": 6.4,
+      "wind_speed_mean": 6.1,
+      "wind_dir_deg": 259.0
+    }
+  }
+}

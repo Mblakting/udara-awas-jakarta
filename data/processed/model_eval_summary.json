@@ -1,0 +1,86 @@
+[
+  {
+    "Model": "Baseline 0: Selalu Berisiko",
+    "Threshold": 0.5,
+    "ROC_AUC": null,
+    "AUC_CI95": "n/a",
+    "PR_AUC": 0.7126,
+    "Brier": 0.2874,
+    "Brier_CI95": "[0.126, 0.437]",
+    "Precision": 0.7126,
+    "Recall": 1.0,
+    "F1": 0.8322
+  },
+  {
+    "Model": "Baseline 1: Persistensi (Hari t)",
+    "Threshold": 0.5,
+    "ROC_AUC": 0.6071,
+    "AUC_CI95": "[0.440, 0.735]",
+    "PR_AUC": 0.7603,
+    "Brier": 0.3218,
+    "Brier_CI95": "[0.161, 0.471]",
+    "Precision": 0.7742,
+    "Recall": 0.7742,
+    "F1": 0.7742
+  },
+  {
+    "Model": "Baseline 2: Klimatologi Bulanan",
+    "Threshold": 0.5,
+    "ROC_AUC": 0.7,
+    "AUC_CI95": "[0.406, 0.839]",
+    "PR_AUC": 0.8033,
+    "Brier": 0.3771,
+    "Brier_CI95": "[0.307, 0.474]",
+    "Precision": 0.0,
+    "Recall": 0.0,
+    "F1": 0.0
+  },
+  {
+    "Model": "Baseline 3: Model Kalender Saja",
+    "Threshold": 0.25,
+    "ROC_AUC": 0.7,
+    "AUC_CI95": "[0.406, 0.839]",
+    "PR_AUC": 0.8033,
+    "Brier": 0.3245,
+    "Brier_CI95": "[0.272, 0.398]",
+    "Precision": 0.8772,
+    "Recall": 0.8065,
+    "F1": 0.8403
+  },
+  {
+    "Model": "Versi A: LogReg (L2)",
+    "Threshold": 0.35,
+    "ROC_AUC": 0.7748,
+    "AUC_CI95": "[0.575, 0.867]",
+    "PR_AUC": 0.8793,
+    "Brier": 0.1798,
+    "Brier_CI95": "[0.137, 0.225]",
+    "Precision": 0.8333,
+    "Recall": 0.8871,
+    "F1": 0.8594
+  },
+  {
+    "Model": "Versi A: HistGB (Dangkal)",
+    "Threshold": 0.35,
+    "ROC_AUC": 0.7981,
+    "AUC_CI95": "[0.647, 0.887]",
+    "PR_AUC": 0.9048,
+    "Brier": 0.1721,
+    "Brier_CI95": "[0.131, 0.208]",
+    "Precision": 0.8235,
+    "Recall": 0.9032,
+    "F1": 0.8615
+  },
+  {
+    "Model": "Versi B: HistGB (+Cuaca t+1, Batas Atas)",
+    "Threshold": 0.35,
+    "ROC_AUC": 0.7994,
+    "AUC_CI95": "[0.691, 0.875]",
+    "PR_AUC": 0.9137,
+    "Brier": 0.1619,
+    "Brier_CI95": "[0.109, 0.208]",
+    "Precision": 0.7887,
+    "Recall": 0.9032,
+    "F1": 0.8421
+  }
+]
