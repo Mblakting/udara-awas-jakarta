@@ -1,4 +1,4 @@
-# UDARA-AWAS Jakarta: Analisis Pola Risiko Kualitas Udara dan Prototipe Peringatan Dini Berbasis Data ISPU 2021–2023
+# UDARA-AWAS Jakarta — Sistem Analisis Risiko Kualitas Udara & Peringatan Dini Berbasis Data ISPU (2021–2023)
 
 Dashboard analitik untuk mengeksplorasi pola kualitas udara Jakarta dari data historis ISPU dan meteorologi melalui tren, perbandingan stasiun, asosiasi cuaca, segmentasi deskriptif, dan prototipe simulasi risiko t+1.
 

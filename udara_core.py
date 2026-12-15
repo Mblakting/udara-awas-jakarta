@@ -215,8 +215,9 @@ def get_insights(city, station_summary):
     return insights
 
 
-def predict_risk(values):
-    model = load_json("model_logreg.json")
+def predict_risk(values, model=None):
+    if model is None:
+        model = load_json("model_logreg.json")
     if not model:
         return None
     features = model["features"]
@@ -231,3 +232,34 @@ def predict_risk(values):
         logit += float(coef) * value
     probability = 1 / (1 + math.exp(-max(-50, min(50, logit))))
     return probability
+
+
+def predict_risk_interval(values, bootstrap_models, features):
+    if not bootstrap_models:
+        return None
+
+    probabilities = []
+    for bootstrap_model in bootstrap_models:
+        scaled = []
+        for i, feature in enumerate(features):
+            mean = bootstrap_model["mean"][i]
+            scale = bootstrap_model["scale"][i]
+            value = float(values.get(feature, mean))
+            scaled.append((value - mean) / scale)
+        logit = float(bootstrap_model["intercept"])
+        for coef, value in zip(bootstrap_model["coef"], scaled):
+            logit += float(coef) * value
+        probabilities.append(1 / (1 + math.exp(-max(-50, min(50, logit)))))
+
+    probabilities.sort()
+
+    def percentile(value):
+        index = (len(probabilities) - 1) * value
+        lower = math.floor(index)
+        upper = math.ceil(index)
+        if lower == upper:
+            return probabilities[lower]
+        weight = index - lower
+        return probabilities[lower] * (1 - weight) + probabilities[upper] * weight
+
+    return percentile(0.10), percentile(0.90)

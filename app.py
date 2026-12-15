@@ -31,6 +31,7 @@ st.markdown(
     .small-muted {color:#96A7BE; font-size: 0.9rem;}
     .status-dot {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:8px;}
     .stTabs [data-baseweb="tab"] {background:#101B2D; border-radius:8px; margin-right:6px;}
+    h1 {font-size:clamp(1.7rem, 4vw, 2.4rem) !important; line-height:1.15;}
     [data-testid="stMain"] {min-width:0;}
     [data-testid="stMain"] * {overflow-wrap:anywhere;}
     [data-testid="stDataFrame"], [data-testid="stTable"] {max-width:100%; overflow-x:auto;}
@@ -46,22 +47,52 @@ st.markdown(
 
 
 @st.cache_data
+def load_csv_artifact(name):
+    return core.load_csv(name)
+
+
+@st.cache_data
+def load_json_artifact(name):
+    return core.load_json(name)
+
+
+@st.cache_data
 def load_data():
     city = core.prepare_city()
     stations = core.prepare_stations()
-    station_summary = core.load_csv("station_summary.csv")
-    lag = core.load_csv("lag_corr.csv")
-    eval_model = pd.DataFrame(core.load_json("model_eval_summary.json"))
+    station_summary = load_csv_artifact("station_summary.csv")
+    lag = load_csv_artifact("lag_corr.csv")
+    eval_model = pd.DataFrame(load_json_artifact("model_eval_summary.json"))
     return city, stations, station_summary, lag, eval_model
 
 
 city, stations, station_summary, lag, eval_model = load_data()
-audit = core.load_json("audit_summary.json")
-model = core.load_json("model_logreg.json")
+audit = load_json_artifact("audit_summary.json")
+model = load_json_artifact("model_logreg.json")
+bootstrap_models = load_json_artifact("model_logreg_boot.json")
 
 if city.empty:
     st.error("Artefak city_daily_analyzed.csv tidak dapat dimuat. Periksa file pada data/processed.")
     st.stop()
+
+min_date = city["tanggal"].min().date()
+max_date = city["tanggal"].max().date()
+station_options = ["Semua"] + sorted(stations["kode_stasiun"].dropna().unique())
+categories = sorted(city["kategori"].dropna().unique())
+season_options = sorted(city["musim"].dropna().unique()) if "musim" in city else []
+
+
+def reset_filters():
+    st.session_state["filter_date_range"] = (min_date, max_date)
+    st.session_state["filter_station"] = "Semua"
+    st.session_state["filter_categories"] = categories
+    st.session_state["filter_seasons"] = season_options
+
+
+st.session_state.setdefault("filter_date_range", (min_date, max_date))
+st.session_state.setdefault("filter_station", "Semua")
+st.session_state.setdefault("filter_categories", categories)
+st.session_state.setdefault("filter_seasons", season_options)
 
 with st.sidebar:
     st.markdown("## UDARA-AWAS")
@@ -75,20 +106,17 @@ with st.sidebar:
     )
     st.markdown("---")
     st.markdown("#### Filter")
-    min_date = city["tanggal"].min().date()
-    max_date = city["tanggal"].max().date()
-    date_range = st.date_input("Rentang tanggal", (min_date, max_date),
-                               min_value=min_date, max_value=max_date)
-    station_options = ["Semua"] + sorted([x for x in stations["kode_stasiun"].dropna().unique()])
+    date_range = st.date_input("Rentang tanggal",
+                               min_value=min_date, max_value=max_date,
+                               key="filter_date_range")
     selected_station = st.selectbox("Stasiun", station_options,
+                                    key="filter_station",
                                     help="Saat dipilih, ringkasan, tren, cuaca, dan analisis stasiun memakai observasi stasiun tersebut.")
-    categories = sorted(city["kategori"].dropna().unique())
-    selected_categories = st.multiselect("Kategori ISPU", categories, default=[])
-    season_options = sorted(city["musim"].dropna().unique()) if "musim" in city else []
-    selected_seasons = st.multiselect("Musim", season_options, default=[])
-    if st.button("Reset filter", width="stretch"):
-        st.session_state.clear()
-        st.rerun()
+    selected_categories = st.multiselect(
+        "Kategori ISPU", categories, key="filter_categories"
+    )
+    selected_seasons = st.multiselect("Musim", season_options, key="filter_seasons")
+    st.button("Reset filter", width="stretch", key="reset_filters", on_click=reset_filters)
 
 
 if isinstance(date_range, tuple) and len(date_range) == 2:
@@ -141,11 +169,28 @@ def insight_box(title, detail):
 
 
 def empty_state():
-    st.warning("Tidak ada observasi untuk kombinasi filter saat ini.")
+    st.warning(
+        "Tidak ada observasi untuk kombinasi filter ini. Gunakan “Reset filter” "
+        "di sidebar untuk kembali ke seluruh periode dan kategori."
+    )
 
 
 def data_source_note(text="Sumber: artefak data/processed"):
     st.caption(text)
+
+
+def render_chart(fig, alt):
+    fig.update_xaxes(automargin=True)
+    fig.update_yaxes(automargin=True)
+    fig.update_layout(autosize=True, title_font_size=15)
+    if fig.layout.showlegend is not False and any(
+        trace.type != "indicator" and trace.name for trace in fig.data
+    ):
+        fig.update_layout(
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+            margin=dict(l=24, r=18, t=72, b=42),
+        )
+    st.plotly_chart(fig, width="stretch", alt=alt, key=alt)
 
 
 selected_series_source = (
@@ -153,6 +198,68 @@ selected_series_source = (
     if selected_station != "Semua"
     else "city_daily_analyzed.csv · agregat harian kota"
 )
+
+
+SIMULATOR_FEATURE_KEYS = {
+    "sim_ispu_t": ("ispu_t", "max_ispu"),
+    "sim_ispu_lag1": ("ispu_lag1", "ispu_lag1"),
+    "sim_ispu_lag2": ("ispu_lag2", "ispu_lag2"),
+    "sim_roll7": ("ispu_roll7", "ispu_roll7"),
+    "sim_temp": ("temp_mean", "temp_mean"),
+    "sim_rh": ("rh_mean", "rh_mean"),
+    "sim_rain": ("precip_sum", "precip_sum"),
+    "sim_wind": ("wind_speed_mean", "wind_speed_mean"),
+}
+
+
+def bounded_model_value(feature, value):
+    bounds = model.get("feature_ranges", {}).get(feature, {})
+    lower = float(bounds.get("min", value))
+    upper = float(bounds.get("max", value))
+    return min(max(float(value), lower), upper)
+
+
+def simulator_defaults():
+    latest = city.dropna(subset=["max_ispu"]).sort_values("tanggal").iloc[-1]
+    defaults = {}
+    for key, (feature, column) in SIMULATOR_FEATURE_KEYS.items():
+        bounds = model.get("feature_ranges", {}).get(feature, {})
+        value = latest.get(column)
+        if pd.isna(value):
+            value = bounds.get("median", bounds.get("min", 0))
+        defaults[key] = bounded_model_value(feature, value)
+    month = int(latest["tanggal"].month % 12 + 1)
+    defaults["sim_month"] = month
+    wind_dir = latest.get("wind_dir_deg", 0)
+    defaults["sim_wind_dir"] = float(0 if pd.isna(wind_dir) else wind_dir)
+    is_rainy = latest.get("is_rainy", 0)
+    defaults["sim_is_rainy"] = bool(0 if pd.isna(is_rainy) else int(is_rainy))
+    defaults["sim_weekend"] = False
+    return defaults
+
+
+def apply_simulator_scenario(name):
+    defaults = simulator_defaults()
+    preset = model.get("presets", {}).get(name, {})
+    for key, (feature, _) in SIMULATOR_FEATURE_KEYS.items():
+        st.session_state[key] = bounded_model_value(
+            feature, preset.get(feature, defaults[key])
+        )
+    st.session_state["sim_month"] = int(preset.get("bulan_t1", defaults["sim_month"]))
+    st.session_state["sim_wind_dir"] = float(
+        preset.get("wind_dir_deg", defaults["sim_wind_dir"])
+    )
+    st.session_state["sim_weekend"] = False
+    st.session_state["sim_is_rainy"] = defaults["sim_is_rainy"]
+    if name in {"Kemarau", "Hujan"} and "musim" in city:
+        seasonal_flags = pd.to_numeric(
+            city.loc[city["musim"].str.startswith(name), "is_rainy"],
+            errors="coerce",
+        ).dropna()
+        if not seasonal_flags.empty:
+            st.session_state["sim_is_rainy"] = bool(
+                int(seasonal_flags.mode().iloc[0])
+            )
 
 
 st.markdown(
@@ -233,7 +340,7 @@ if page == "Ringkasan":
                               plot_bgcolor="rgba(0,0,0,0)", height=250, margin=dict(t=20,b=20,l=20,r=20),
                               legend=dict(orientation="h"))
             fig.update_traces(textposition="inside", textinfo="percent")
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Proporsi kategori ISPU pada filter aktif")
 
     if not filtered_city.empty:
         st.markdown("### Tren ISPU harian")
@@ -250,7 +357,7 @@ if page == "Ringkasan":
                           paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                           margin=dict(t=20,b=30,l=20,r=20), hovermode="x unified",
                           xaxis_title="Tanggal", yaxis_title="ISPU")
-        st.plotly_chart(fig, width="stretch")
+        render_chart(fig, "Tren ISPU harian dengan ambang risiko 100")
         data_source_note(f"Sumber: {selected_series_source} · Angka mengikuti filter aktif")
     st.caption("Seri mengikuti stasiun yang dipilih; tanpa pilihan stasiun, ringkasan menggunakan agregat harian kota.")
     if not station_summary.empty:
@@ -287,15 +394,15 @@ elif page == "Tren & Musim":
     if filtered_city.empty:
         empty_state()
     else:
-        tab1, tab2, tab3 = st.tabs(["Hariana", "Musim", "Parameter"])
+        tab1, tab2, tab3 = st.tabs(["Harian", "Musim", "Polutan"])
         with tab1:
             weekly = filtered_city.set_index("tanggal")["max_ispu"].resample("W").mean().dropna()
             fig = px.area(x=weekly.index, y=weekly.values,
-                          labels={"x": "Tanggal", "y": "ISPU mingguan"}, title="Rata-rata ISPU mingguan")
+                          labels={"x": "Tanggal", "y": "ISPU mingguan"}, title="ISPU mingguan")
             fig.update_traces(line_color="#22D3EE", fillcolor="rgba(34,211,238,.12)")
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=380)
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Rata-rata ISPU mingguan selama periode filter")
             if not weekly.empty:
                 peak_week = weekly.idxmax()
                 insight_box(
@@ -308,12 +415,13 @@ elif page == "Tren & Musim":
                 comp = filtered_city.dropna(subset=["max_ispu"]).groupby("musim")["max_ispu"].agg(["mean","median","count"]).reset_index()
                 fig = px.bar(comp, x="musim", y="mean", color="musim",
                              labels={"mean": "Rata-rata ISPU", "musim": "Musim"},
-                             title="Perbandingan rata-rata ISPU berdasarkan musim")
+                             title="ISPU menurut musim")
                 fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                                   plot_bgcolor="rgba(0,0,0,0)", height=380, showlegend=False)
-                st.plotly_chart(fig, width="stretch")
+                render_chart(fig, "Perbandingan rata-rata ISPU menurut musim")
                 st.dataframe(comp.rename(columns={"mean":"Rata-rata","median":"Median","count":"Observasi"}),
-                             width="stretch", hide_index=True)
+                             width="stretch", hide_index=True,
+                             alt="Ringkasan rata-rata, median, dan jumlah observasi untuk tiap musim")
                 if len(comp) >= 2:
                     high = comp.loc[comp["mean"].idxmax()]
                     low = comp.loc[comp["mean"].idxmin()]
@@ -330,6 +438,8 @@ elif page == "Tren & Musim":
                         f"(rerata {only['mean']:.1f} ISPU; n={int(only['count'])}); "
                         "perbandingan antarmusim tidak dapat dibuat dari filter ini.",
                     )
+            else:
+                empty_state()
         with tab3:
             params = [c for c in ["pm10","pm25","so2","co","o3","no2"] if c in filtered_city]
             plot_df = filtered_city.set_index("tanggal")[params].resample("ME").mean()
@@ -339,7 +449,7 @@ elif page == "Tren & Musim":
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=380,
                               xaxis_title="Bulan", yaxis_title="Nilai indeks ISPU (parameter polutan)")
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Perubahan indeks polutan menurut bulan")
             if params:
                 means = filtered_city[params].mean(numeric_only=True).dropna()
                 if not means.empty:
@@ -349,6 +459,8 @@ elif page == "Tren & Musim":
                         f"Di antara kolom parameter yang tersedia, rerata numerik tertinggi adalah "
                         f"{dominant.upper()} ({means[dominant]:.1f}); satuan mengikuti sumber data.",
                     )
+            else:
+                empty_state()
         data_source_note(f"Sumber: {selected_series_source} · Resampling mengikuti cakupan filter")
 
 
@@ -366,24 +478,29 @@ elif page == "Analisis Stasiun":
         with c1:
             fig = px.box(filtered_stations, x="kode_stasiun", y="max_ispu",
                          color="kode_stasiun", labels={"kode_stasiun":"Stasiun","max_ispu":"ISPU"},
-                         title="Distribusi ISPU antarstasiun")
+                         title="ISPU per stasiun")
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=390, showlegend=False)
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Distribusi ISPU yang terukur pada tiap stasiun")
         with c2:
             if not filtered_station_summary.empty:
                 fig = px.bar(filtered_station_summary.sort_values("pct_hari_berisiko"),
                              x="pct_hari_berisiko", y="kode_stasiun", orientation="h",
                              text="pct_hari_berisiko",
                              labels={"pct_hari_berisiko":"Hari berisiko (%)","kode_stasiun":"Stasiun"},
-                             title="Persentase hari berisiko")
+                             title="Hari berisiko per stasiun")
                 fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside",
                                   marker_color="#FB7185")
                 fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                                   plot_bgcolor="rgba(0,0,0,0)", height=390)
-                st.plotly_chart(fig, width="stretch")
+                render_chart(fig, "Proporsi observasi ISPU di atas 100 per stasiun")
         st.markdown("### Ringkasan lima stasiun")
-        st.dataframe(filtered_station_summary, width="stretch", hide_index=True)
+        st.dataframe(
+            filtered_station_summary,
+            width="stretch",
+            hide_index=True,
+            alt="Ringkasan risiko dan tingkat ISPU pada masing-masing stasiun",
+        )
         data_source_note("Sumber: station_daily.csv · ringkasan mengikuti cakupan filter; ties maksimum dibagi merata antarstasiun.")
         if not filtered_station_summary.empty:
             dki4 = filtered_station_summary[filtered_station_summary["kode_stasiun"] == "DKI4"]
@@ -425,7 +542,7 @@ elif page == "Cuaca & Klaster":
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=400)
             fig.add_hline(y=0, line_dash="dot", line_color="#64748B")
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Korelasi cuaca dan ISPU pada lag 0 hingga 3 hari")
             peak = lag.loc[lag["rho"].abs().idxmax()]
             insight_box(
                 "Insight korelasi",
@@ -435,16 +552,20 @@ elif page == "Cuaca & Klaster":
             )
     with tab2:
         if not filtered_city.empty:
-            xvar = st.selectbox("Variabel cuaca", ["temp_mean","rh_mean","precip_sum","wind_speed_mean"],
-                                format_func=lambda x: x.replace("_"," ").title())
+            xvar = st.selectbox(
+                "Variabel cuaca",
+                ["temp_mean", "rh_mean", "precip_sum", "wind_speed_mean"],
+                format_func=lambda x: x.replace("_", " ").title(),
+                key="weather_variable",
+            )
             fig = px.scatter(filtered_city.dropna(subset=[xvar,"max_ispu"]),
                              x=xvar, y="max_ispu", color="musim",
                              hover_data=["tanggal","kategori","parameter_kritis"],
                              labels={xvar:xvar.replace("_"," ").title(),"max_ispu":"ISPU"},
-                             title=f"{xvar.replace('_',' ').title()} vs ISPU")
+                             title=f"{xvar.replace('_',' ').title()} dan ISPU")
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=400)
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, f"Asosiasi {xvar.replace('_', ' ')} dan ISPU menurut musim")
             valid_scatter = filtered_city.dropna(subset=[xvar, "max_ispu"])
             if len(valid_scatter) > 1:
                 rho = valid_scatter[[xvar, "max_ispu"]].corr(method="spearman").iloc[0, 1]
@@ -453,6 +574,8 @@ elif page == "Cuaca & Klaster":
                     f"Korelasi Spearman {xvar.replace('_',' ')}–ISPU = {rho:.3f} "
                     f"(n={len(valid_scatter)} pasangan). Bukan bukti sebab-akibat.",
                 )
+        else:
+            empty_state()
     with tab3:
         if not filtered_city.empty and "cluster" in filtered_city:
             st.caption(
@@ -463,10 +586,10 @@ elif page == "Cuaca & Klaster":
                              x="temp_mean", y="max_ispu", color="cluster",
                              hover_data=["tanggal","musim","kategori"],
                              labels={"temp_mean":"Suhu rata-rata (°C)","max_ispu":"ISPU","cluster":"Cluster"},
-                             title="Segmentasi deskriptif K-Means")
+                             title="Profil K-Means")
             fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                               plot_bgcolor="rgba(0,0,0,0)", height=400)
-            st.plotly_chart(fig, width="stretch")
+            render_chart(fig, "Hubungan suhu dan ISPU pada cluster deskriptif")
             st.caption("Cluster adalah segmentasi deskriptif, bukan kategori kualitas udara resmi.")
             cluster_profile = filtered_city.groupby("cluster")["max_ispu"].agg(["mean", "count"]).sort_values("mean")
             if not cluster_profile.empty:
@@ -481,6 +604,8 @@ elif page == "Cuaca & Klaster":
                     f"({lowest['mean']:.1f}; n={int(lowest['count'])}); tertinggi pada cluster "
                     f"{high_cluster} ({highest['mean']:.1f}; n={int(highest['count'])}).",
                 )
+        else:
+            empty_state()
     data_source_note(f"Sumber: {selected_series_source} dan lag_corr.csv")
     st.caption("Lag correlation merupakan artefak analisis periode penuh dan tidak dihitung ulang mengikuti filter tanggal.")
 
@@ -491,60 +616,99 @@ elif page == "Simulator Risiko t+1":
     if not model:
         st.info("Artefak model_logreg.json tidak tersedia.")
     else:
-        presets = model.get("presets", {})
-        preset_name = st.selectbox("Preset skenario", ["Kustom"] + list(presets.keys()))
-        preset = presets.get(preset_name, {})
-        latest = city.sort_values("tanggal").tail(1).iloc[0]
+        for key, value in simulator_defaults().items():
+            st.session_state.setdefault(key, value)
+        with st.container(horizontal=True):
+            st.button(
+                "Preset Kemarau",
+                key="preset_kemarau",
+                on_click=apply_simulator_scenario,
+                args=("Kemarau",),
+            )
+            st.button(
+                "Preset Hujan",
+                key="preset_hujan",
+                on_click=apply_simulator_scenario,
+                args=("Hujan",),
+            )
+            st.button(
+                "Reset ke default",
+                key="preset_default",
+                on_click=apply_simulator_scenario,
+                args=("Default",),
+            )
+        st.caption("Pilih skenario atau sesuaikan fitur secara manual; hasil berubah otomatis.")
+
+        ranges = model.get("feature_ranges", {})
 
         c1, c2 = st.columns(2)
         with c1:
-            ispu_t = st.number_input("ISPU hari t", 44.0, 287.0,
-                                     float(preset.get("ispu_t", latest["max_ispu"])),
-                                     key=f"ispu_t_{preset_name}")
-            ispu_lag1 = st.number_input("ISPU hari t-1", 44.0, 287.0,
-                                        float(preset.get("ispu_lag1", latest["max_ispu"])),
-                                        key=f"ispu_lag1_{preset_name}")
-            ispu_lag2 = st.number_input("ISPU hari t-2", 44.0, 287.0,
-                                        float(preset.get("ispu_lag2", latest["max_ispu"])),
-                                        key=f"ispu_lag2_{preset_name}")
-            roll7 = st.number_input("Rata-rata rolling 7 hari", 51.0, 177.0,
-                                    float(preset.get("ispu_roll7", latest["max_ispu"])),
-                                    key=f"ispu_roll7_{preset_name}")
-            bulan = st.slider("Bulan target t+1", 1, 12, int(preset.get("bulan_t1", 7)),
-                              key=f"bulan_{preset_name}")
+            ispu_t = st.number_input(
+                "ISPU hari t",
+                min_value=float(ranges["ispu_t"]["min"]),
+                max_value=float(ranges["ispu_t"]["max"]),
+                key="sim_ispu_t",
+            )
+            ispu_lag1 = st.number_input(
+                "ISPU hari t-1",
+                min_value=float(ranges["ispu_lag1"]["min"]),
+                max_value=float(ranges["ispu_lag1"]["max"]),
+                key="sim_ispu_lag1",
+            )
+            ispu_lag2 = st.number_input(
+                "ISPU hari t-2",
+                min_value=float(ranges["ispu_lag2"]["min"]),
+                max_value=float(ranges["ispu_lag2"]["max"]),
+                key="sim_ispu_lag2",
+            )
+            roll7 = st.number_input(
+                "Rata-rata rolling 7 hari",
+                min_value=float(ranges["ispu_roll7"]["min"]),
+                max_value=float(ranges["ispu_roll7"]["max"]),
+                key="sim_roll7",
+            )
+            bulan = st.slider(
+                "Bulan target t+1", min_value=1, max_value=12, key="sim_month"
+            )
         with c2:
-            temp = st.number_input("Suhu rata-rata (°C)", 23.858, 30.0,
-                                   float(preset.get("temp_mean", latest["temp_mean"])),
-                                   key=f"temp_{preset_name}")
-            rh = st.number_input("Kelembapan rata-rata (%)", 51.167, 94.292,
-                                 float(preset.get("rh_mean", latest["rh_mean"])),
-                                 key=f"rh_{preset_name}")
-            rain = st.number_input("Curah hujan (mm)", 0.0, 96.7,
-                                   float(preset.get("precip_sum", latest["precip_sum"])),
-                                   key=f"rain_{preset_name}")
-            wind = st.number_input("Kecepatan angin", 2.904, 14.917,
-                                   float(preset.get("wind_speed_mean", latest["wind_speed_mean"])),
-                                   key=f"wind_{preset_name}")
-            wind_dir = st.number_input("Arah angin (derajat)", 0.0, 360.0,
-                                       float(preset.get("wind_dir_deg", latest["wind_dir_deg"])),
-                                       key=f"wind_dir_{preset_name}")
-            rainy_default = bool(int(latest["is_rainy"]))
-            season_prefix = {"Kemarau": "Kemarau", "Hujan": "Hujan"}.get(preset_name)
-            if season_prefix and "musim" in city:
-                seasonal_flags = pd.to_numeric(
-                    city.loc[city["musim"].str.startswith(season_prefix), "is_rainy"],
-                    errors="coerce",
-                ).dropna()
-                if not seasonal_flags.empty:
-                    rainy_default = bool(int(seasonal_flags.mode().iloc[0]))
+            temp = st.number_input(
+                "Suhu rata-rata (°C)",
+                min_value=float(ranges["temp_mean"]["min"]),
+                max_value=float(ranges["temp_mean"]["max"]),
+                key="sim_temp",
+            )
+            rh = st.number_input(
+                "Kelembapan rata-rata (%)",
+                min_value=float(ranges["rh_mean"]["min"]),
+                max_value=float(ranges["rh_mean"]["max"]),
+                key="sim_rh",
+            )
+            rain = st.number_input(
+                "Curah hujan (mm)",
+                min_value=float(ranges["precip_sum"]["min"]),
+                max_value=float(ranges["precip_sum"]["max"]),
+                key="sim_rain",
+            )
+            wind = st.number_input(
+                "Kecepatan angin",
+                min_value=float(ranges["wind_speed_mean"]["min"]),
+                max_value=float(ranges["wind_speed_mean"]["max"]),
+                key="sim_wind",
+            )
+            wind_dir = st.number_input(
+                "Arah angin (derajat)",
+                min_value=0.0,
+                max_value=360.0,
+                key="sim_wind_dir",
+            )
             is_rainy = st.checkbox(
                 "Indikator hujan (fitur biner model)",
-                value=rainy_default,
-                key=f"rainy_{preset_name}",
+                key="sim_is_rainy",
                 help="Untuk preset musim, nilai awal mengikuti modus historis is_rainy pada musim tersebut. Fitur ini tidak disimpulkan dari curah hujan.",
             )
-            weekend = st.checkbox("Hari target t+1 adalah akhir pekan", value=False,
-                                  key=f"weekend_{preset_name}")
+            weekend = st.checkbox(
+                "Hari target t+1 adalah akhir pekan", key="sim_weekend"
+            )
 
         wind_u = -wind * math.sin(math.radians(wind_dir))
         wind_v = -wind * math.cos(math.radians(wind_dir))
@@ -567,7 +731,23 @@ elif page == "Simulator Risiko t+1":
             "wind_u": wind_u,
             "wind_v": wind_v,
         }
-        probability = core.predict_risk(values)
+        out_of_range = [
+            feature
+            for feature, value in values.items()
+            if feature in ranges
+            and (
+                float(value) < float(ranges[feature]["min"])
+                or float(value) > float(ranges[feature]["max"])
+            )
+        ]
+        if out_of_range:
+            st.warning(
+                "Fitur turunan berada di luar rentang data latih: "
+                + ", ".join(out_of_range)
+                + ". Interpretasi simulasi perlu kehati-hatian."
+            )
+        probability = core.predict_risk(values, model)
+        interval = core.predict_risk_interval(values, bootstrap_models, model["features"])
         threshold = float(model.get("threshold", 0.35))
         if probability is not None:
             label = "Berisiko" if probability >= threshold else "Belum terindikasi berisiko"
@@ -575,6 +755,21 @@ elif page == "Simulator Risiko t+1":
             with c1:
                 st.metric("Probabilitas risiko", f"{probability:.1%}")
                 st.metric("Ambang model", f"{threshold:.2f}")
+                if interval is not None:
+                    st.metric(
+                        "Rentang bootstrap 10–90",
+                        f"{interval[0]:.1%}–{interval[1]:.1%}",
+                    )
+                if probability >= threshold:
+                    st.warning(
+                        "Estimasi melewati ambang model; ini bukan peringatan resmi.",
+                        title="Skenario terindikasi berisiko",
+                    )
+                else:
+                    st.success(
+                        "Estimasi di bawah ambang model; ini bukan jaminan aman.",
+                        title="Di bawah ambang model",
+                    )
             with c2:
                 fig = go.Figure(go.Indicator(
                     mode="gauge+number",
@@ -587,7 +782,36 @@ elif page == "Simulator Risiko t+1":
                 ))
                 fig.update_layout(template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
                                   height=260, margin=dict(t=60,b=20,l=30,r=30))
-                st.plotly_chart(fig, width="stretch")
+                render_chart(fig, "Probabilitas risiko simulasi t+1 dibanding ambang model")
+                if interval is not None:
+                    band = go.Figure()
+                    band.add_trace(go.Scatter(
+                        x=[interval[0], interval[1]],
+                        y=["Pita bootstrap 10–90"],
+                        mode="lines",
+                        line=dict(color="#7C83FD", width=14),
+                        name="Rentang bootstrap",
+                    ))
+                    band.add_trace(go.Scatter(
+                        x=[probability],
+                        y=["Pita bootstrap 10–90"],
+                        mode="markers",
+                        marker=dict(color="#F8FAFC", size=12, symbol="diamond"),
+                        name="Estimasi model utama",
+                    ))
+                    band.update_layout(
+                        template="plotly_dark",
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        height=150,
+                        showlegend=False,
+                        xaxis=dict(range=[0, 1], tickformat=".0%", title="Probabilitas"),
+                        yaxis=dict(title=None),
+                    )
+                    render_chart(
+                        band,
+                        "Rentang persentil 10–90 bootstrap dan estimasi model utama",
+                    )
             logreg = eval_model[eval_model["Model"] == "Versi A: LogReg (L2)"] if not eval_model.empty else pd.DataFrame()
             if not logreg.empty:
                 result = logreg.iloc[0]
@@ -600,7 +824,12 @@ elif page == "Simulator Risiko t+1":
 
         st.markdown("### Evaluasi model")
         if eval_model is not None and not eval_model.empty:
-            st.dataframe(eval_model, width="stretch", hide_index=True)
+            st.dataframe(
+                eval_model,
+                width="stretch",
+                hide_index=True,
+                alt="Metrik evaluasi hold-out untuk setiap model",
+            )
         st.caption(
             "Versi A menggunakan fitur operasional yang tersedia pada waktu prediksi. "
             "Versi B dengan cuaca t+1 adalah batas atas eksperimen dan tidak seharusnya "
@@ -681,10 +910,18 @@ elif page == "Data & Metode":
             )
 
     st.markdown("### Pratinjau artefak")
-    preview = st.radio("Artefak", ["city_daily_analyzed.csv","station_daily.csv","station_summary.csv","lag_corr.csv"],
-                       horizontal=True)
-    preview_df = core.load_csv(preview)
-    st.dataframe(preview_df.head(500), width="stretch")
+    preview = st.radio(
+        "Artefak",
+        ["city_daily_analyzed.csv", "station_daily.csv", "station_summary.csv", "lag_corr.csv"],
+        horizontal=True,
+        key="artifact_preview",
+    )
+    preview_df = load_csv_artifact(preview)
+    st.dataframe(
+        preview_df.head(500),
+        width="stretch",
+        alt=f"Pratinjau 500 baris pertama artefak {preview}",
+    )
     st.caption("Preview menampilkan hingga 500 baris pertama; angka tabel ini tidak mengikuti filter global.")
 
     st.markdown("### AI Assistance Disclosure")
@@ -705,7 +942,12 @@ elif page == "Data & Metode":
             "Bagian karya": "app.py, udara_core.py, dan .streamlit/config.toml",
         },
     ])
-    st.table(disclosure)
+    st.dataframe(
+        disclosure,
+        width="stretch",
+        hide_index=True,
+        alt="Deklarasi alat AI, tujuan penggunaan, dan bagian karya terkait",
+    )
 
 
 st.caption(
